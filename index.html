@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UCREW Critical Minerals and Energy Project</title>
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        /* =====================================================
+           DESIGN TOKENS
+           ===================================================== */
+        :root {
+            /* University of Utah branding */
+            --utah-red:   #CC0000;
+            --utah-black: #1a1a1a;
+            --dark-grey:  #333333;
+            --mid-grey:   #666666;
+            --light-grey: #f4f4f9;
+            --border:     #e6e6ea;
+            --white:      #ffffff;
+
+            /* Spacing scale (4px base) */
+            --space-xs: 4px;
+            --space-sm: 8px;
+            --space-md: 16px;
+            --space-lg: 24px;
+            --space-xl: 32px;
+
+            /* Shape & depth */
+            --radius:   10px;
+            --shadow:   0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+
+            /* Typography */
+            --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        /* =====================================================
+           BASE
+           ===================================================== */
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            font-family: var(--font);
+            background: var(--light-grey);
+            color: var(--utah-black);
+            margin: 0;
+            padding: var(--space-lg);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1, h3, p { margin: 0; }
+
+        /* =====================================================
+           HEADER
+           ===================================================== */
+        .header {
+            background: var(--mid-grey);
+            color: var(--white);
+            padding: var(--space-lg);
+            border-radius: var(--radius);
+            margin-bottom: var(--space-lg);
+            box-shadow: var(--shadow);
+        }
+        .header-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-lg);
+        }
+        .header-text { text-align: center; flex-grow: 1; }
+        .header-text h1 {
+            font-size: 1.9em;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        .header-text p {
+            margin-top: var(--space-xs);
+            font-size: 1em;
+            opacity: 0.9;
+        }
+
+        .logo-container,
+        .header-spacer { width: 180px; }
+        .logo-container {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+        }
+        .logo-container img {
+            max-height: 60px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        /* =====================================================
+           CONTROL PANEL
+           ===================================================== */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-lg);
+            align-items: flex-end;
+            background: var(--white);
+            padding: var(--space-lg);
+            border-radius: var(--radius);
+            border-top: 4px solid var(--dark-grey);
+            box-shadow: var(--shadow);
+            margin-bottom: var(--space-lg);
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-sm);
+            flex: 1;
+            min-width: 150px;
+        }
+
+        label {
+            font-size: 0.78em;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--mid-grey);
+        }
+
+        select {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 0.95em;
+            font-family: inherit;
+            color: var(--utah-black);
+            background: var(--white);
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        select:hover { border-color: var(--mid-grey); }
+        select:focus {
+            outline: none;
+            border-color: var(--utah-red);
+            box-shadow: 0 0 0 3px rgba(204, 0, 0, 0.12);
+        }
+
+        /* =====================================================
+           LAYOUT & CARDS
+           ===================================================== */
+        .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-lg); margin-bottom: var(--space-lg); }
+        .card { background: var(--white); padding: var(--space-lg); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+        .card h2 { font-size: 1.15em; margin: 0 0 var(--space-xs); }
+        .sub { font-size: 0.88em; color: var(--mid-grey); margin-bottom: var(--space-md); }
+        .controls button { padding: 10px 16px; font: inherit; font-size: 0.95em; background: var(--white); border: 1px solid #ccc; border-radius: 6px; cursor: pointer; }
+        .controls button:hover { border-color: var(--mid-grey); }
+        button:focus-visible { outline: 3px solid rgba(204, 0, 0, 0.35); }
+
+        /* Totals */
+        .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-lg); }
+        .tile { background: var(--white); padding: var(--space-md) var(--space-lg); border-radius: var(--radius); box-shadow: var(--shadow); }
+        .heroes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-md); }
+        .hero { background: var(--white); padding: var(--space-lg); border-radius: var(--radius); box-shadow: var(--shadow); border-top: 4px solid var(--dark-grey); }
+        .hero.lead { border-top-color: var(--utah-red); }
+        .hero b { display: block; font-size: 2.3em; line-height: 1.15; }
+        .hero.lead b { color: var(--utah-red); }
+        .hero span { color: var(--mid-grey); }
+        .hero p { margin-top: var(--space-sm); font-size: 0.92em; color: var(--mid-grey); }
+        .track { height: 8px; margin-top: var(--space-md); background: #f0d4d4; border-radius: 4px; overflow: hidden; }
+        .track div { height: 100%; min-width: 2px; background: var(--utah-red); }
+        .tiles-note { font-size: 0.92em; margin-bottom: var(--space-sm); }
+        .tiles-note:empty { display: none; }
+        .tile b { display: block; font-size: 1.7em; line-height: 1.25; }
+        .tile span { font-size: 0.88em; color: var(--mid-grey); }
+
+        #utahMap { height: 520px; }
+
+        /* Bars and tables */
+        table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        th, td { padding: 8px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+        th:first-child, td:first-child { text-align: left; padding-left: 0; }
+        th { font-size: 0.88em; color: var(--mid-grey); vertical-align: bottom; }
+        .bar-cell { width: 34%; text-align: left; }
+        .bar { height: 14px; background: var(--utah-red); border-radius: 0 4px 4px 0; min-width: 0; }
+        tbody tr:hover { background: #fafafa; }
+        .scroll { overflow-x: auto; }
+        .empty { padding: var(--space-xl) 0; color: var(--mid-grey); }
+        .footer { text-align: center; padding: var(--space-lg); color: var(--mid-grey); font-size: 0.85em; }
+
+        @media (max-width: 900px) {
+            body { padding: var(--space-md); }
+            .grid { grid-template-columns: minmax(0, 1fr); }
+            .tiles { grid-template-columns: 1fr 1fr; }
+            .tile { padding: var(--space-md); }
+            .heroes { grid-template-columns: 1fr; }
+            .hero b { font-size: 2em; }
+            .tile b { font-size: 1.35em; }
+            .header-content { flex-direction: column; text-align: center; }
+            .logo-container { justify-content: center; width: auto; }
+            .header-spacer { display: none; }
+            #utahMap { height: 420px; }
+            .controls { gap: var(--space-md); }
+            .control-group { min-width: 130px; }
+            .bar-cell { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <header class="header">
+        <div class="header-content">
+            <div class="logo-container"><img src="U-CREW.png" alt="U-CREW, The University of Utah"></div>
+            <div class="header-text"><h1 id="title">UCREW Critical Minerals and Energy Project</h1><p id="subtitle"></p></div>
+            <div class="header-spacer"></div>
+        </div>
+    </header>
+
+    <section class="controls" aria-label="Filters">
+        <div class="control-group"><label for="fMetric">Show</label>
+            <select id="fMetric">
+                <option value="cost">Cost savings</option>
+                <option value="co2">CO₂ savings</option>
+                <option value="nox">NOₓ savings</option>
+                <option value="kwh">Electric savings</option>
+                <option value="fuel">Fuel savings (gas and coal)</option>
+            </select></div>
+        <div class="control-group"><label for="fYear">Assessment year</label><select id="fYear"><option value="">All years</option></select></div>
+        <div class="control-group"><label for="fCounty">County</label><select id="fCounty"><option value="">All counties</option></select></div>
+        <div class="control-group"><label for="fStatus">Status</label>
+            <select id="fStatus">
+                <option value="">All statuses</option>
+                <option>Identified</option><option>In Progress</option><option>Implemented</option><option>Not implemented</option>
+            </select></div>
+        <div class="control-group"><label for="fType">Measure type</label><select id="fType"><option value="">All types</option></select></div>
+        <div class="control-group"><label for="fTrack">Site type</label>
+            <select id="fTrack"><option value="">All sites</option><option>Manufacturing</option><option>Mining and mineral processing</option></select></div>
+        <button id="reset" type="button">Reset</button>
+    </section>
+
+    <section class="heroes" id="heroes" aria-live="polite"></section>
+    <p class="tiles-note" id="tilesNote"></p>
+    <section class="tiles" id="tiles" aria-live="polite"><div class="tile">Loading…</div></section>
+
+    <div class="grid">
+        <section class="card"><h2 id="mapTitle">By county</h2><p class="sub">Grey counties have no data for these filters.<span id="outside"></span></p><div id="utahMap"></div></section>
+        <section class="card"><h2 id="typeTitle">By measure type</h2><p class="sub">Payback is total cost divided by total yearly savings.</p><div class="scroll" id="types"></div></section>
+    </div>
+    <footer class="footer">Sheet last checked: <span id="checked"></span><br>
+        Savings are engineering estimates. Emissions are net of any added grid electricity. Each recommendation is evaluated on its own, so savings can overlap when several are done at one site.</footer>
+</div>
+
+<script>
+    const GEO = "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json";
+    const NAMES = ["Beaver","Box Elder","Cache","Carbon","Daggett","Davis","Duchesne","Emery","Garfield","Grand","Iron","Juab","Kane","Millard","Morgan","Piute","Rich","Salt Lake","San Juan","Sanpete","Sevier","Summit","Tooele","Uintah","Utah","Wasatch","Washington","Wayne","Weber"];
+    const FIPS = Object.fromEntries(NAMES.map((n, i) => [n, String(49001 + 2 * i)]));
+    const M = {
+        cost: { title: "Cost savings", unit: "$/yr" }, co2: { title: "CO₂ savings", unit: "tons/yr" },
+        nox: { title: "NOₓ savings", unit: "lb/yr" }, kwh: { title: "Electric savings", unit: "kWh/yr" },
+        fuel: { title: "Fuel savings", unit: "MMBtu/yr" }
+    };
+    // Built-in energy and emissions tiles. config.json can hide these or add more.
+    let KPIS = [["kwh", "kWh per year"], ["fuel", "MMBtu gas and coal per year"], ["co2", "tons CO₂ per year"], ["nox", "lb NOₓ per year"]];
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+    const n0 = v => { const r = Math.round(v) || 0; return (r < 0 ? "−" : "") + Math.abs(r).toLocaleString("en-US"); };
+    const usd = v => { const r = Math.round(v) || 0; return (r < 0 ? "−$" : "$") + Math.abs(r).toLocaleString("en-US"); };
+    const show = (k, v) => k === "cost" ? usd(v) : n0(v);
+    const sum = (a, k) => a.reduce((t, r) => t + (r[k] || 0), 0);
+    const yrs = p => p === null ? "–" : (p < 0.1 ? "<0.1" : p >= 100 ? "100+" : p.toFixed(1)) + " yr";
+    // Rows with no implementation cost are left out so they don't shorten the payback
+    function payback(a) {
+        const b = a.filter(r => r.impl !== null), s = sum(b, "cost");
+        return b.length && s > 0 ? sum(b, "impl") / s : null;
+    }
+    let ALL = [], rows = [], match = [], base = [];
+
+    fetch("site_data.json", { cache: "no-cache" })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(d => {
+            ALL = d.recs;
+            (d.extra || []).forEach(k => { M[k.key] = { title: k.menu, unit: k.unit }; KPIS.push([k.key, k.tile]); $("fMetric").add(new Option(k.menu, k.key)); });
+            KPIS = KPIS.filter(([k]) => !(d.hide || []).includes(k));
+            [...$("fMetric").options].forEach(o => { if (o.value !== "cost" && !KPIS.some(([k]) => k === o.value)) o.remove(); });
+            document.title = $("title").textContent = d.title;
+            $("subtitle").textContent = d.subtitle;
+            $("checked").textContent = new Date(d.checked + "T12:00").toLocaleDateString("en-US", { dateStyle: "long" });
+            const fill = (id, key, cmp) => [...new Set(ALL.map(r => r[key]))].sort(cmp).forEach(v => $(id).add(new Option(v, v)));
+            fill("fYear", "year", (a, b) => b - a); fill("fCounty", "county"); fill("fType", "type");
+            ["fMetric", "fYear", "fCounty", "fStatus", "fType", "fTrack"].forEach(id => $(id).onchange = render);
+            $("reset").onclick = () => { document.querySelectorAll(".controls select").forEach(s => s.selectedIndex = 0); render(); };
+            render();
+        })
+        .catch(e => { console.error(e); $("tiles").innerHTML = '<div class="tile">The data could not be loaded.</div>'; });
+
+    function render() {
+        const y = $("fYear").value, c = $("fCounty").value, s = $("fStatus").value, t = $("fType").value;
+        base = ALL.filter(r => (!y || r.year == y) && (!c || r.county === c) && (!t || r.type === t));
+        match = $("fTrack").value ? base.filter(r => r.track === $("fTrack").value) : base;
+        rows = s ? match.filter(r => r.status === s) : match;
+        if (!ALL.length) {
+            $("heroes").innerHTML = '<div class="hero lead" style="grid-column: 1 / -1"><b>Results coming soon</b><span>Savings will appear here once the first assessment reports are added.</span></div>';
+            $("tiles").innerHTML = "";
+            $("types").innerHTML = '<p class="empty">No data yet.</p>';
+            return renderMap();
+        }
+        renderTiles(); renderTypes(); renderMap();
+    }
+
+    function renderTiles() {
+        const tile = (v, l, c = "") => `<div class="tile ${c}"><b>${v}</b><span>${l}</span></div>`;
+        const st = $("fStatus").value, count = a => new Set(a.map(r => r.site)).size;
+        // Implementation is only known where the follow-up survey is done, so compare within those sites
+        const asked = match.filter(r => r.surveyed), found = sum(asked, "cost");
+        const got = sum(asked.filter(r => r.status === "Implemented"), "cost");
+        const pct = found > 0 ? got / found * 100 : 0, all = count(match), n = count(asked);
+        const mining = base.filter(r => r.track !== "Manufacturing"), mines = count(mining), sites = count(base);
+        const share = pct > 0 && pct < 1 ? "Under 1" : pct.toFixed(0);
+        $("heroes").innerHTML =
+            `<div class="hero lead"><b>${usd(sum(match, "cost"))}</b><span>total identified savings per year</span></div>` +
+            (n ? `<div class="hero"><b>${usd(got)}</b><span>implemented savings per year</span>
+                <div class="track" aria-hidden="true"><div style="width:${Math.max(0, Math.min(pct, 100))}%"></div></div>
+                <p>${share}% of the ${usd(found)} identified at the ${n} of ${all} sites we've followed up with</p></div>`
+               : `<div class="hero"><b>–</b><span>implemented savings per year</span><p>No follow-up surveys yet for ${all === 1 ? "this site" : `these ${all} sites`}</p></div>`) +
+            `<div class="hero"><b>${n0(mines)} of ${n0(sites)}</b><span>assessments at mining and mineral processing sites</span>
+                <p>${usd(sum(mining, "cost"))} of identified savings per year is at these sites.</p></div>`;
+        $("tilesNote").textContent = st ? `Figures below: ${st} only, ${usd(sum(rows, "cost"))} in savings per year.` : "";
+        $("tiles").innerHTML =
+            tile(n0(count(rows)), "assessments") + tile(n0(rows.length), "recommendations") +
+            tile(usd(sum(rows, "impl")), "cost to implement") + tile(yrs(payback(rows)), "average payback") +
+            KPIS.map(([k, label]) => tile(n0(sum(rows, k)), label)).join("");
+    }
+
+    function groups(key) {
+        const g = new Map();
+        rows.forEach(r => g.has(r[key]) ? g.get(r[key]).push(r) : g.set(r[key], [r]));
+        return [...g];
+    }
+
+    function renderTypes() {
+        const k = $("fMetric").value;
+        $("typeTitle").textContent = `${M[k].title} by measure type`;
+        const g = groups("type").map(([name, a]) => ({ name, n: a.length, v: sum(a, k), p: payback(a) })).sort((a, b) => b.v - a.v);
+        const max = Math.max(...g.map(x => x.v), 0) || 1;
+        $("types").innerHTML = g.length ? `<table><thead><tr><th>Measure type</th><th>Count</th><th class="bar-cell" aria-hidden="true"></th><th>${M[k].unit}</th><th>Payback</th></tr></thead><tbody>${
+            g.map(x => `<tr><td>${esc(x.name)}</td><td>${x.n}</td><td class="bar-cell" aria-hidden="true"><div class="bar" style="width:${Math.max(x.v, 0) / max * 100}%"></div></td><td>${show(k, x.v)}</td><td>${yrs(x.p)}</td></tr>`).join("")
+        }</tbody></table>` : '<p class="empty">No recommendations match these filters.</p>';
+    }
+
+    function renderMap() {
+        const k = $("fMetric").value, g = groups("county").map(([c, a]) => ({ c, v: sum(a, k), n: a.length, s: new Set(a.map(r => r.site)).size }));
+        $("mapTitle").textContent = `${M[k].title} by county`;
+        const line = { line: { width: 1, color: "#ffffff" } };
+        // Sites outside Utah count in the totals but have no county to draw
+        const out = g.findIndex(x => !FIPS[x.c]);
+        $("outside").textContent = out < 0 ? "" : ` Not shown: ${show(k, g[out].v)} at ${g[out].s} site${g[out].s === 1 ? "" : "s"} outside Utah.`;
+        if (out >= 0) g.splice(out, 1);
+        const none = NAMES.filter(n => !g.some(x => x.c === n));
+        const traces = [{ type: "choropleth", geojson: GEO, locations: none.map(n => FIPS[n]), z: none.map(() => 0), text: none,
+            colorscale: [[0, "#dcdce0"], [1, "#dcdce0"]], showscale: false, marker: line, hovertemplate: "%{text}: no data<extra></extra>" }];
+        if (g.length) traces.push({
+            type: "choropleth", geojson: GEO, locations: g.map(x => FIPS[x.c]), z: g.map(x => x.v),
+            zmin: 0, zmax: Math.max(...g.map(x => x.v), 1),
+            colorscale: [[0, "#f9d2d2"], [0.5, "#e36464"], [1, "#a80000"]], marker: line,
+            text: g.map(x => `<b>${x.c}</b><br>${show(k, x.v)}${k === "cost" ? "/yr" : " " + M[k].unit}<br>${x.s} assessment${x.s === 1 ? "" : "s"}, ${x.n} recommendation${x.n === 1 ? "" : "s"}`),
+            hovertemplate: "%{text}<extra></extra>", colorbar: { title: { text: M[k].unit }, thickness: 14, len: 0.8, outlinewidth: 0 }
+        });
+        Plotly.react("utahMap", traces, {
+            margin: { l: 0, r: 0, t: 0, b: 0 }, dragmode: false, font: { family: "Segoe UI, system-ui, sans-serif" },
+            geo: { projection: { type: "mercator" }, showlakes: false, showland: false, showframe: false, showcoastlines: false,
+                   center: { lon: -111.55, lat: 39.5 }, lonaxis: { range: [-114.3, -108.8] }, lataxis: { range: [36.8, 42.2] } }
+        }, { responsive: true, displayModeBar: false });
+    }
+</script>
+</body>
+</html>
