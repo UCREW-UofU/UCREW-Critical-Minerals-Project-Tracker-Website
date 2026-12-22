@@ -12,8 +12,9 @@ After adding reports, open the run's log:
 - `FIX`: the site keeps its old numbers until this is corrected in the sheet.
 - `CHECK`: published, but compare that row with the report.
 
-## Counties
-Use "Outside Utah" for sites in other states. They count in the totals but are not on the map.
+## Map area
+The map covers Arizona, Colorado, Idaho, Montana, Nevada, New Mexico, Utah and Wyoming. Counties are written "Salt Lake, UT", since some names repeat between states. Use "Other state" for sites elsewhere; they count in the totals but are not on the map.
+County shapes and names are in `counties.json` (US Census Bureau boundaries).
 
 ## Setup
 1. Sheet: Share > General access > **Anyone with the link: Viewer**.
@@ -54,6 +55,8 @@ A site counts as followed up when "Implementation survey complete?" is Y on the 
 Emissions are net: electricity added by a heat pump counts against the fuel it saves.
 Coal goes in "Coal savings (MMBtu/yr)" and diesel in "Diesel savings (gal/yr)", the last two columns. The calculator doesn't cover them, so the updater adds their emissions with the EPA factors in `config.json`. Diesel is converted to MMBtu for the fuel total.
 The diesel NOx factor is for large engines without NOx controls, so it overstates savings from newer equipment.
+
+**Outside the Northwest grid region:** the electricity factors in the calculator and `config.json` are for the Northwest (eGRID NWPP, AVERT Northwest). Arizona, New Mexico, Colorado, and parts of Wyoming and Montana are on other grids, so their electricity emissions need different factors.
 
 ## Savings
 Each recommendation is evaluated on its own, so combined savings can overlap and exceed a site's annual use. "Total identified" includes every recommendation, whatever its status.

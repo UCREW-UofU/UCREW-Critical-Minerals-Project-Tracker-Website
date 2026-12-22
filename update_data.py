@@ -16,11 +16,9 @@ from datetime import date, datetime
 
 import openpyxl
 
-COUNTIES = ["Beaver", "Box Elder", "Cache", "Carbon", "Daggett", "Davis", "Duchesne",
-            "Emery", "Garfield", "Grand", "Iron", "Juab", "Kane", "Millard", "Morgan",
-            "Piute", "Rich", "Salt Lake", "San Juan", "Sanpete", "Sevier", "Summit",
-            "Tooele", "Uintah", "Utah", "Wasatch", "Washington", "Wayne", "Weber"]
-OUTSIDE = "Outside Utah"  # counted in the totals, not drawn on the map
+with open("counties.json", encoding="utf-8") as _f:  # also the dashboard's map
+    COUNTIES = [c["properties"]["name"] for c in json.load(_f)["features"]]  # "Salt Lake, UT"
+OUTSIDE = "Other state"  # counted in the totals, not drawn on the map
 TRACKS = ["Manufacturing", "Mining and mineral processing"]
 STATUSES = ["Identified", "In Progress", "Implemented", "Not implemented"]
 SURVEY = "Implementation survey complete?"
@@ -113,7 +111,7 @@ def build(wb, cfg):
 
     for n, r in table(wb, "Assessments", SITE_COLS):
         w, rid = f"Assessments row {n}", text(r["Report number"]).upper()
-        c = counties.get(re.sub(r" county$", "", text(r["County"]).lower()))
+        c = counties.get(re.sub(r" county(?=,|$)", "", text(r["County"]).lower()))
         y = year(r["Assessment date"])
         if not rid:
             check.append(f"{w}: no report number yet, skipped")
@@ -124,7 +122,7 @@ def build(wb, cfg):
         if not track:
             fix.append(f"{w}: Track must be one of {', '.join(TRACKS)}")
         if not c:
-            fix.append(f"{w}: County must be a Utah county or '{OUTSIDE}'")
+            fix.append(f"{w}: County must look like 'Salt Lake, UT', or be '{OUTSIDE}'")
         if not y or not 2000 <= y <= 2100:
             fix.append(f"{w}: Assessment date is not a date like 9/30/2026")
         survey = text(r[SURVEY]).lower()
