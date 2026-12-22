@@ -177,7 +177,7 @@
         .tile b { display: block; font-size: 1.7em; line-height: 1.25; }
         .tile span { font-size: 0.88em; color: var(--mid-grey); }
 
-        #utahMap { height: 520px; }
+        #map { height: 640px; }
 
         /* Bars and tables */
         table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
@@ -202,7 +202,7 @@
             .header-content { flex-direction: column; text-align: center; }
             .logo-container { justify-content: center; width: auto; }
             .header-spacer { display: none; }
-            #utahMap { height: 420px; }
+            #map { height: 420px; }
             .controls { gap: var(--space-md); }
             .control-group { min-width: 130px; }
             .bar-cell { display: none; }
@@ -229,7 +229,7 @@
                 <option value="fuel">Fuel savings (gas, coal and diesel)</option>
             </select></div>
         <div class="control-group"><label for="fYear">Assessment year</label><select id="fYear"><option value="">All years</option></select></div>
-        <div class="control-group"><label for="fCounty">County</label><select id="fCounty"><option value="">All counties</option></select></div>
+        <div class="control-group"><label for="fPlace">Location</label><select id="fPlace"><option value="">All locations</option></select></div>
         <div class="control-group"><label for="fStatus">Status</label>
             <select id="fStatus">
                 <option value="">All statuses</option>
@@ -246,7 +246,7 @@
     <section class="tiles" id="tiles" aria-live="polite"><div class="tile">Loading…</div></section>
 
     <div class="grid">
-        <section class="card"><h2 id="mapTitle">By county</h2><p class="sub">Grey counties have no data for these filters.<span id="outside"></span></p><div id="utahMap"></div></section>
+        <section class="card"><h2 id="mapTitle">By county</h2><p class="sub">Grey counties have no data for these filters.<span id="outside"></span></p><div id="map"></div></section>
         <section class="card"><h2 id="typeTitle">By measure type</h2><p class="sub">Payback is total cost divided by total yearly savings.</p><div class="scroll" id="types"></div></section>
     </div>
     <footer class="footer">Sheet last checked: <span id="checked"></span><br>
@@ -254,9 +254,9 @@
 </div>
 
 <script>
-    const GEO = "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json";
-    const NAMES = ["Beaver","Box Elder","Cache","Carbon","Daggett","Davis","Duchesne","Emery","Garfield","Grand","Iron","Juab","Kane","Millard","Morgan","Piute","Rich","Salt Lake","San Juan","Sanpete","Sevier","Summit","Tooele","Uintah","Utah","Wasatch","Washington","Wayne","Weber"];
-    const FIPS = Object.fromEntries(NAMES.map((n, i) => [n, String(49001 + 2 * i)]));
+    // Counties and state outlines for the map; the updater reads the same file
+    let GEO, COUNTY_ID = {}, REGION;
+    const stateOf = c => c.includes(", ") ? c.slice(-2) : "";
     const M = {
         cost: { title: "Cost savings", unit: "$/yr" }, co2: { title: "CO₂ savings", unit: "tons/yr" },
         nox: { title: "NOₓ savings", unit: "lb/yr" }, kwh: { title: "Electric savings", unit: "kWh/yr" },
@@ -278,9 +278,13 @@
     }
     let ALL = [], rows = [], match = [], base = [];
 
-    fetch("site_data.json", { cache: "no-cache" })
-        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(d => {
+    const load = f => fetch(f, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    Promise.all([load("site_data.json"), load("counties.json")])
+        .then(([d, geo]) => {
+            GEO = geo;
+            COUNTY_ID = Object.fromEntries(geo.features.map(f => [f.properties.name, f.id]));
+            const b = Object.values(geo.states).map(s => s.bounds);
+            REGION = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...b.map(x => x[i])));
             ALL = d.recs;
             (d.extra || []).forEach(k => { M[k.key] = { title: k.menu, unit: k.unit }; KPIS.push([k.key, k.tile]); $("fMetric").add(new Option(k.menu, k.key)); });
             KPIS = KPIS.filter(([k]) => !(d.hide || []).includes(k));
@@ -289,16 +293,30 @@
             $("subtitle").textContent = d.subtitle;
             $("checked").textContent = new Date(d.checked + "T12:00").toLocaleDateString("en-US", { dateStyle: "long" });
             const fill = (id, key, cmp) => [...new Set(ALL.map(r => r[key]))].sort(cmp).forEach(v => $(id).add(new Option(v, v)));
-            fill("fYear", "year", (a, b) => b - a); fill("fCounty", "county"); fill("fType", "type");
-            ["fMetric", "fYear", "fCounty", "fStatus", "fType", "fTrack"].forEach(id => $(id).onchange = render);
+            fill("fYear", "year", (a, b) => b - a); fillPlaces(); fill("fType", "type");
+            ["fMetric", "fYear", "fPlace", "fStatus", "fType", "fTrack"].forEach(id => $(id).onchange = render);
             $("reset").onclick = () => { document.querySelectorAll(".controls select").forEach(s => s.selectedIndex = 0); render(); };
             render();
         })
         .catch(e => { console.error(e); $("tiles").innerHTML = '<div class="tile">The data could not be loaded.</div>'; });
 
+    // Each state with data, then its counties
+    function fillPlaces() {
+        const all = [...new Set(ALL.map(r => r.county))].sort();
+        Object.entries(GEO.states).forEach(([st, s]) => {
+            const own = all.filter(c => stateOf(c) === st);
+            if (!own.length) return;
+            const o = document.createElement("optgroup");
+            o.label = s.name;
+            o.append(new Option(`All of ${s.name}`, st), ...own.map(c => new Option(c, c)));
+            $("fPlace").append(o);
+        });
+        all.filter(c => !stateOf(c)).forEach(c => $("fPlace").add(new Option(c, c)));
+    }
+
     function render() {
-        const y = $("fYear").value, c = $("fCounty").value, s = $("fStatus").value, t = $("fType").value;
-        base = ALL.filter(r => (!y || r.year == y) && (!c || r.county === c) && (!t || r.type === t));
+        const y = $("fYear").value, c = $("fPlace").value, s = $("fStatus").value, t = $("fType").value;
+        base = ALL.filter(r => (!y || r.year == y) && (!c || r.county === c || stateOf(r.county) === c) && (!t || r.type === t));
         match = $("fTrack").value ? base.filter(r => r.track === $("fTrack").value) : base;
         rows = s ? match.filter(r => r.status === s) : match;
         if (!ALL.length) {
@@ -353,25 +371,34 @@
     function renderMap() {
         const k = $("fMetric").value, g = groups("county").map(([c, a]) => ({ c, v: sum(a, k), n: a.length, s: new Set(a.map(r => r.site)).size }));
         $("mapTitle").textContent = `${M[k].title} by county`;
-        const line = { line: { width: 1, color: "#ffffff" } };
-        // Sites outside Utah count in the totals but have no county to draw
-        const out = g.findIndex(x => !FIPS[x.c]);
-        $("outside").textContent = out < 0 ? "" : ` Not shown: ${show(k, g[out].v)} at ${g[out].s} site${g[out].s === 1 ? "" : "s"} outside Utah.`;
+        // Sites in other states count in the totals but have no county to draw
+        const out = g.findIndex(x => !COUNTY_ID[x.c]);
+        $("outside").textContent = out < 0 ? "" : ` Not shown: ${show(k, g[out].v)} at ${g[out].s} site${g[out].s === 1 ? "" : "s"} in other states.`;
         if (out >= 0) g.splice(out, 1);
-        const none = NAMES.filter(n => !g.some(x => x.c === n));
-        const traces = [{ type: "choropleth", geojson: GEO, locations: none.map(n => FIPS[n]), z: none.map(() => 0), text: none,
+        const line = { line: { width: 0.5, color: "#ffffff" } };
+        const has = new Set(g.map(x => x.c)), none = Object.keys(COUNTY_ID).filter(n => !has.has(n));
+        const traces = [{ type: "choropleth", geojson: GEO, locations: none.map(n => COUNTY_ID[n]), z: none.map(() => 0), text: none,
             colorscale: [[0, "#dcdce0"], [1, "#dcdce0"]], showscale: false, marker: line, hovertemplate: "%{text}: no data<extra></extra>" }];
         if (g.length) traces.push({
-            type: "choropleth", geojson: GEO, locations: g.map(x => FIPS[x.c]), z: g.map(x => x.v),
+            type: "choropleth", geojson: GEO, locations: g.map(x => COUNTY_ID[x.c]), z: g.map(x => x.v),
             zmin: 0, zmax: Math.max(...g.map(x => x.v), 1),
             colorscale: [[0, "#f9d2d2"], [0.5, "#e36464"], [1, "#a80000"]], marker: line,
             text: g.map(x => `<b>${x.c}</b><br>${show(k, x.v)}${k === "cost" ? "/yr" : " " + M[k].unit}<br>${x.s} assessment${x.s === 1 ? "" : "s"}, ${x.n} recommendation${x.n === 1 ? "" : "s"}`),
             hovertemplate: "%{text}<extra></extra>", colorbar: { title: { text: M[k].unit }, thickness: 14, len: 0.8, outlinewidth: 0 }
         });
-        Plotly.react("utahMap", traces, {
+        const edge = Object.values(GEO.states).flatMap(s => [...s.outline, [null, null]]);
+        traces.push({ type: "scattergeo", mode: "lines", lon: edge.map(p => p[0]), lat: edge.map(p => p[1]),
+            line: { width: 1.2, color: "#8a8a92" }, hoverinfo: "skip", showlegend: false });
+        // Zoom to the state picked in the Location filter
+        const st = stateOf($("fPlace").value) || $("fPlace").value;
+        const [w, s, e, n] = GEO.states[st] ? GEO.states[st].bounds : REGION, pad = (n - s) * 0.03;
+        // Middle of the map as drawn: Mercator stretches the north, so a plain average would cut it off
+        const rad = Math.PI / 180, my = l => Math.log(Math.tan(Math.PI / 4 + l * rad / 2));
+        const mid = (2 * Math.atan(Math.exp((my(s) + my(n)) / 2)) - Math.PI / 2) / rad;
+        Plotly.react("map", traces, {
             margin: { l: 0, r: 0, t: 0, b: 0 }, dragmode: false, font: { family: "Segoe UI, system-ui, sans-serif" },
             geo: { projection: { type: "mercator" }, showlakes: false, showland: false, showframe: false, showcoastlines: false,
-                   center: { lon: -111.55, lat: 39.5 }, lonaxis: { range: [-114.3, -108.8] }, lataxis: { range: [36.8, 42.2] } }
+                   center: { lon: (w + e) / 2, lat: mid }, lonaxis: { range: [w - pad, e + pad] }, lataxis: { range: [s - pad, n + pad] } }
         }, { responsive: true, displayModeBar: false });
     }
 </script>
