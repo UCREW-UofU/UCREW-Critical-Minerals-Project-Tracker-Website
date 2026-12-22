@@ -5,12 +5,16 @@
   "extra_kpis": [],
   "factors_note": "Backup only, for rows with no calculator values. From the June 2025 Air Quality Calculator: midpoint of eGRID NWPP 2023 and AVERT Northwest 2023; small uncontrolled gas boiler.",
   "coal_note": "Bituminous coal. CO2e: EPA GHG Emission Factors Hub (93.28 kg CO2, 11 g CH4, 1.6 g N2O per MMBtu; GWP 28 and 265). NOx: EPA AP-42 Table 1.1-3, underfeed stoker, 9.5 lb/ton at 24.93 MMBtu/ton.",
+  "diesel_note": "CO2e: EPA GHG Emission Factors Hub 2024, distillate fuel oil no. 2 (10.21 kg CO2, 0.41 g CH4, 0.08 g N2O per gallon; GWP 28 and 265). NOx: EPA AP-42 Table 3.4-1, large uncontrolled diesel engine, 3.2 lb/MMBtu at 0.138 MMBtu/gal. Engines with NOx controls (such as Tier 4) emit much less.",
   "factors": {
     "electric_co2_lb_per_kwh": 1.196,
     "electric_nox_lb_per_kwh": 0.000769,
     "gas_co2_lb_per_mmbtu": 118.353,
     "gas_nox_lb_per_mmbtu": 0.09804,
     "coal_co2e_lb_per_mmbtu": 207.3,
-    "coal_nox_lb_per_mmbtu": 0.381
+    "coal_nox_lb_per_mmbtu": 0.381,
+    "diesel_mmbtu_per_gal": 0.138,
+    "diesel_co2e_lb_per_gal": 22.58,
+    "diesel_nox_lb_per_gal": 0.442
   }
 }

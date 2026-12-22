@@ -52,7 +52,8 @@ Rows without calculator values are estimated with the backup factors in `config.
 A site counts as followed up when "Implementation survey complete?" is Y on the Assessments tab. The site compares implemented savings with the savings identified at those sites only.
 
 Emissions are net: electricity added by a heat pump counts against the fuel it saves.
-Coal goes in "Coal savings (MMBtu/yr)", the last column. The calculator doesn't cover coal, so the updater adds it with the EPA factors in `config.json`.
+Coal goes in "Coal savings (MMBtu/yr)" and diesel in "Diesel savings (gal/yr)", the last two columns. The calculator doesn't cover them, so the updater adds their emissions with the EPA factors in `config.json`. Diesel is converted to MMBtu for the fuel total.
+The diesel NOx factor is for large engines without NOx controls, so it overstates savings from newer equipment.
 
 ## Savings
 Each recommendation is evaluated on its own, so combined savings can overlap and exceed a site's annual use. "Total identified" includes every recommendation, whatever its status.

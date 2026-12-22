@@ -25,7 +25,9 @@ TRACKS = ["Manufacturing", "Mining and mineral processing"]
 STATUSES = ["Identified", "In Progress", "Implemented", "Not implemented"]
 SURVEY = "Implementation survey complete?"
 SITE_COLS = ["Report number", "Track", "County", "Assessment date", SURVEY]
-COAL = "Coal savings (MMBtu/yr)"  # optional; the Air Quality Calculator does not cover coal
+# Optional; the Air Quality Calculator does not cover these fuels
+COAL = "Coal savings (MMBtu/yr)"
+DIESEL = "Diesel savings (gal/yr)"
 REC_COLS = ["Report number", "Recommendation", "Measure type", "Status", "Gas savings (MMBtu/yr)",
             "Electric savings (kWh/yr)", "Cost savings ($/yr)", "Implementation cost ($)"]
 MONEY_COLS = REC_COLS[4:]
@@ -149,7 +151,7 @@ def build(wb, cfg):
         if cost is None:
             check.append(f"{w}: Cost savings is empty, counted as 0")
         gas, kwh, cost = gas or 0, kwh or 0, cost or 0
-        coal = num(w, r, COAL) or 0
+        coal, diesel = num(w, r, COAL) or 0, num(w, r, DIESEL) or 0
         more = {}
         for k in cfg["extra_kpis"]:
             v = num(w, r, k["column"])
@@ -165,8 +167,8 @@ def build(wb, cfg):
         co2 = co2_est if co2 is None else co2
         nox = nox_est if nox is None else nox
         # Net effect: the calculator values already subtract emissions from any added grid electricity
-        co2 += coal * f["coal_co2e_lb_per_mmbtu"]
-        nox += coal * f["coal_nox_lb_per_mmbtu"]
+        co2 += coal * f["coal_co2e_lb_per_mmbtu"] + diesel * f["diesel_co2e_lb_per_gal"]
+        nox += coal * f["coal_nox_lb_per_mmbtu"] + diesel * f["diesel_nox_lb_per_gal"]
         key = (gas, kwh, cost, impl)
         if cost and key in seen and seen[key][1] != rid:
             check.append(f"{w}: same numbers as row {seen[key][0]} at another site")
@@ -181,7 +183,7 @@ def build(wb, cfg):
         recs.append({"site": site["id"], "track": site["track"], "year": site["year"], "county": site["county"], "status": st,
                      "surveyed": site["surveyed"],
                      "type": kind or "Process and other",
-                     "fuel": round(gas + coal), "kwh": round(kwh), "cost": round(cost),
+                     "fuel": round(gas + coal + diesel * f["diesel_mmbtu_per_gal"]), "kwh": round(kwh), "cost": round(cost),
                      "impl": None if impl is None else round(impl),
                      "co2": round(co2 / 2000, 2), "nox": round(nox, 2), **more})
     for rid, s in sites.items():
